@@ -1,0 +1,241 @@
+# =============================================================================
+# Swerve Drive Controller — YAML Parameter Configuration
+# =============================================================================
+#
+# 模块布局 (REP-103 坐标系: x 前进, y 向左):
+#
+#    FRONT_LEFT (0)           FRONT_RIGHT (1)
+#        ↑ +x (前进)
+#        |
+#    REAR_LEFT (2)            REAR_RIGHT (3)
+#
+# 每个模块由两个关节组成:
+#   - 驱动关节 (velocity interface): 控制轮子转速
+#   - 转向关节 (position interface): 控制模块转向角度
+#
+# 命令接口:
+#   <wheel_command_joint>/velocity     — 轮子角速度 [rad/s]
+#   <steering_command_joint>/position  — 转向角度 [rad]
+#
+# 状态接口:
+#   <wheel_state_joint>/velocity       — 实测轮子角速度 [rad/s]
+#   <steering_state_joint>/position    — 实测转向角度 [rad]
+#
+# 订阅:
+#   <controller_name>/reference [geometry_msgs/msg/TwistStamped]
+#
+# 发布:
+#   <controller_name>/odometry  [nav_msgs/msg/Odometry]
+#   /tf                         [tf2_msgs/msg/TFMessage]
+#
+# 服务:
+#   <controller_name>/reset_odometry [std_srvs/srv/Empty]
+# =============================================================================
+
+
+# =============================================================================
+# 示例 1: 最小化配置 (仅必要参数)
+# =============================================================================
+# swerve_controller:
+#   ros__parameters:
+#     wheel_command_joint_names:
+#       [fl_wheel_joint, fr_wheel_joint, rl_wheel_joint, rr_wheel_joint]
+#     steering_command_joint_names:
+#       [fl_steer_joint, fr_steer_joint, rl_steer_joint, rr_steer_joint]
+#     wheel_radius: 0.05
+#     wheel_base: 0.30
+#     track_width: 0.30
+
+
+# =============================================================================
+# 示例 2: 完整配置 (所有参数均显式给出，含详细注释)
+# =============================================================================
+swerve_controller:
+  ros__parameters:
+
+    # =========================================================================
+    # 关节名称 (REQUIRED)
+    # =========================================================================
+
+    # 驱动关节 — 顺序: [FL, FR, RL, RR] (每个必须恰好 4 项)
+    wheel_command_joint_names:
+      [fl_wheel_joint, fr_wheel_joint, rl_wheel_joint, rr_wheel_joint]
+
+    # 转向关节 — 顺序: [FL, FR, RL, RR]
+    steering_command_joint_names:
+      [fl_steer_joint, fr_steer_joint, rl_steer_joint, rr_steer_joint]
+
+    # 驱动状态关节 (可选)
+    # 若不指定，默认等于 wheel_command_joint_names
+    # 当使用串联控制器 (chained controller) 时，命令关节和状态关节可能不同
+    wheel_state_joint_names:
+      [fl_wheel_joint, fr_wheel_joint, rl_wheel_joint, rr_wheel_joint]
+
+    # 转向状态关节 (可选)
+    # 若不指定，默认等于 steering_command_joint_names
+    steering_state_joint_names:
+      [fl_steer_joint, fr_steer_joint, rl_steer_joint, rr_steer_joint]
+
+    # =========================================================================
+    # 几何参数 (REQUIRED)
+    # =========================================================================
+
+    # 轮子半径 [m]
+    wheel_radius: 0.05
+
+    # 轴距 — 前轮到后轮的距离 [m]
+    wheel_base: 0.30
+
+    # 轮距 — 左轮到右轮的距离 [m]
+    track_width: 0.30
+
+    # =========================================================================
+    # 参考命令超时 [s]
+    # =========================================================================
+
+    # 超过此时间未收到新命令，自动制动（设为零速度）
+    # 0.0 表示每个周期都重置（永不超时制动）
+    reference_timeout: 0.5
+
+    # =========================================================================
+    # 里程计发布频率 [Hz]
+    # =========================================================================
+
+    publish_rate: 50.0
+
+    # =========================================================================
+    # 坐标系 ID
+    # =========================================================================
+
+    # 机器人基座 frame
+    base_frame_id: "base_link"
+
+    # 里程计原点 frame
+    odom_frame_id: "odom"
+
+    # 是否发布 odom → base_link 的 TF 变换
+    enable_odom_tf: true
+
+    # =========================================================================
+    # 协方差对角阵 (6 维: x, y, z, roll, pitch, yaw)
+    # 用于 nav_msgs/Odometry 消息
+    # =========================================================================
+
+    pose_covariance_diagonal: [0.001, 0.001, 0.001, 0.001, 0.001, 0.001]
+    twist_covariance_diagonal: [0.001, 0.001, 0.001, 0.001, 0.001, 0.001]
+
+    # =========================================================================
+    # 速度 / 加速度 / 加加速度限制
+    # 每轴分三组: linear.x (前进), linear.y (横向), angular.z (旋转)
+    #
+    # 限制规则 (SpeedLimiter):
+    #   1. jerk limit      — 加加速度 (二阶导数)
+    #   2. acceleration    — 加速度 (一阶导数)
+    #   3. velocity        — 速度
+    #
+    # 启用方式: 设置 has_*_limits = true, 并提供对应的 min/max
+    # =========================================================================
+
+    linear:
+      x:
+        has_velocity_limits: false
+        has_acceleration_limits: false
+        has_jerk_limits: false
+        max_velocity: 2.0            # [m/s]
+        min_velocity: -2.0           # [m/s]
+        max_acceleration: 1.0        # [m/s²]
+        min_acceleration: -1.0       # [m/s²]
+        max_jerk: 2.0                # [m/s³]
+        min_jerk: -2.0               # [m/s³]
+
+      y:
+        has_velocity_limits: false
+        has_acceleration_limits: false
+        has_jerk_limits: false
+        max_velocity: 2.0
+        min_velocity: -2.0
+        max_acceleration: 1.0
+        min_acceleration: -1.0
+        max_jerk: 2.0
+        min_jerk: -2.0
+
+    angular:
+      z:
+        has_velocity_limits: false
+        has_acceleration_limits: false
+        has_jerk_limits: false
+        max_velocity: 6.283           # [rad/s]  ≈ 1 rev/s
+        min_velocity: -6.283
+        max_acceleration: 3.1416      # [rad/s²] ≈ 0.5 rev/s²
+        min_acceleration: -3.1416
+        max_jerk: 6.283               # [rad/s³]
+        min_jerk: -6.283
+
+
+# =============================================================================
+# 示例 3: 带速度/加速度限制的配置
+# =============================================================================
+# swerve_controller_limited:
+#   ros__parameters:
+#     wheel_command_joint_names:
+#       [fl_wheel_joint, fr_wheel_joint, rl_wheel_joint, rr_wheel_joint]
+#     steering_command_joint_names:
+#       [fl_steer_joint, fr_steer_joint, rl_steer_joint, rr_steer_joint]
+#     wheel_radius: 0.05
+#     wheel_base: 0.30
+#     track_width: 0.30
+#     reference_timeout: 0.5
+#     publish_rate: 30.0
+#
+#     linear:
+#       x:
+#         has_velocity_limits: true
+#         has_acceleration_limits: true
+#         has_jerk_limits: false
+#         max_velocity: 1.5
+#         min_velocity: -1.5
+#         max_acceleration: 0.8
+#         min_acceleration: -0.8
+#
+#       y:
+#         has_velocity_limits: true
+#         has_acceleration_limits: true
+#         has_jerk_limits: false
+#         max_velocity: 1.0
+#         min_velocity: -1.0
+#         max_acceleration: 0.6
+#         min_acceleration: -0.6
+#
+#     angular:
+#       z:
+#         has_velocity_limits: true
+#         has_acceleration_limits: true
+#         has_jerk_limits: true
+#         max_velocity: 3.1416       # max 0.5 rev/s
+#         min_velocity: -3.1416
+#         max_acceleration: 2.0
+#         min_acceleration: -2.0
+#         max_jerk: 5.0
+#         min_jerk: -5.0
+
+
+# =============================================================================
+# 示例 4: 串联控制器模式 (状态关节 ≠ 命令关节)
+# =============================================================================
+# swerve_controller_chained:
+#   ros__parameters:
+#     # 命令关节 → 发给硬件
+#     wheel_command_joint_names:
+#       [fl_wheel_cmd, fr_wheel_cmd, rl_wheel_cmd, rr_wheel_cmd]
+#     steering_command_joint_names:
+#       [fl_steer_cmd, fr_steer_cmd, rl_steer_cmd, rr_steer_cmd]
+#
+#     # 状态关节 → 从上一个控制器/硬件读取
+#     wheel_state_joint_names:
+#       [fl_wheel_state, fr_wheel_state, rl_wheel_state, rr_wheel_state]
+#     steering_state_joint_names:
+#       [fl_steer_state, fr_steer_state, rl_steer_state, rr_steer_state]
+#
+#     wheel_radius: 0.05
+#     wheel_base: 0.30
+#     track_width: 0.30
